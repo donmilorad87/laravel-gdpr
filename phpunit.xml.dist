@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="vendor/autoload.php"
+         colors="true"
+         cacheDirectory=".phpunit.cache"
+         failOnWarning="true"
+         failOnRisky="true">
+    <testsuites>
+        <testsuite name="Unit">
+            <directory>tests/Unit</directory>
+        </testsuite>
+        <testsuite name="Feature">
+            <directory>tests/Feature</directory>
+        </testsuite>
+    </testsuites>
+    <source>
+        <include>
+            <directory>src</directory>
+        </include>
+    </source>
+    <php>
+        <!-- MariaDB/MySQL (the hosts' database). Override with env vars; sqlite works too when pdo_sqlite is installed. -->
+        <env name="DB_CONNECTION" value="mariadb" force="false"/>
+        <env name="DB_HOST" value="127.0.0.1" force="false"/>
+        <env name="DB_PORT" value="33061" force="false"/>
+        <env name="DB_DATABASE" value="gdpr_test" force="false"/>
+        <env name="DB_USERNAME" value="root" force="false"/>
+        <env name="DB_PASSWORD" value="secret" force="false"/>
+    </php>
+</phpunit>

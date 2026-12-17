@@ -1,0 +1,29 @@
+// Every colour/size reads a CSS custom property with a fallback, so the host recolours the package from its theme:
+//   :root { --gdpr-bg: var(--color-panel-solid); --gdpr-fg: var(--color-text); --gdpr-accent: #2f6b4f; }
+// Fallback pairs meet WCAG AA (text ≥ 4.5:1, switches and borders ≥ 3:1).
+$bg: var(--gdpr-bg, #fff);
+$fg: var(--gdpr-fg, #172b4d);
+$muted: var(--gdpr-muted, #4b5563);
+$line: var(--gdpr-line, #d9dce3);
+$accent: var(--gdpr-accent, #1d4ed8);
+$accent-fg: var(--gdpr-accent-fg, #fff);
+$danger: var(--gdpr-danger, #b3261e);
+$danger-fg: var(--gdpr-danger-fg, #fff);
+$success: var(--gdpr-success, #1e7a34);
+$warning-bg: var(--gdpr-warning-bg, #fff4d6);
+$warning-fg: var(--gdpr-warning-fg, #5c3c00);
+$focus: var(--gdpr-focus, #ffbf47);
+$switch-off: var(--gdpr-switch-off, #6b7280);
+$radius: var(--gdpr-radius, 6px);
+$z-banner: var(--gdpr-z, 1300);
+$space-1: 0.5rem;
+$space-2: 1rem;
+$space-3: 1.5rem;
+$breakpoint-md: 48rem;
+
+@mixin focus-ring {
+    &:focus-visible {
+        outline: 3px solid $focus;
+        outline-offset: 2px;
+    }
+}

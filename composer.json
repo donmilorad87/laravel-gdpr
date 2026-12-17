@@ -1,0 +1,49 @@
+{
+    "name": "blazingsun/laravel-gdpr",
+    "description": "GDPR toolkit for Laravel: cookie consent with signed proof, script blocking, data-subject requests, exports, erasure, breach log and Art. 30 register.",
+    "type": "library",
+    "license": "proprietary",
+    "keywords": ["laravel", "gdpr", "cookie-consent", "privacy"],
+    "require": {
+        "php": "^8.5",
+        "ext-dom": "*",
+        "ext-zip": "*",
+        "illuminate/console": "^13.0",
+        "illuminate/database": "^13.0",
+        "illuminate/http": "^13.0",
+        "illuminate/mail": "^13.0",
+        "illuminate/routing": "^13.0",
+        "illuminate/support": "^13.0",
+        "illuminate/validation": "^13.0",
+        "illuminate/view": "^13.0"
+    },
+    "require-dev": {
+        "laravel/pint": "^1.27",
+        "orchestra/testbench": "^11.0",
+        "phpunit/phpunit": "^12.5"
+    },
+    "autoload": {
+        "psr-4": {
+            "BlazingSun\\Gdpr\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "BlazingSun\\Gdpr\\Tests\\": "tests/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": ["BlazingSun\\Gdpr\\GdprServiceProvider"],
+            "aliases": {"Gdpr": "BlazingSun\\Gdpr\\Facades\\Gdpr"}
+        }
+    },
+    "scripts": {
+        "test": "phpunit",
+        "test:js": "node --test resources/js/tests/*.test.js",
+        "lint": "pint --test"
+    },
+    "config": {"sort-packages": true},
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}
