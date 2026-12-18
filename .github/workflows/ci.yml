@@ -1,6 +1,6 @@
 name: CI
 
-# Push to master, a pull request into master, a tag or a manual run → Pint, PHPUnit (MariaDB), JS tests.
+# Push to master, a pull request into master, a tag or a manual run → lint (ESLint, Stylelint, Pint), PHPUnit (MariaDB), JS tests.
 # Nothing is deployed: the apps install the package from this repository (VCS, ^1.0) by tag.
 # A release: bump nothing in composer.json (Composer reads the tag), `git tag vX.Y.Z && git push origin vX.Y.Z`,
 # then `composer update blazingsun/laravel-gdpr` in each app.
@@ -21,7 +21,7 @@ permissions:
 
 jobs:
   test:
-    name: 🧪 Pint + PHPUnit + JS
+    name: 🧪 Lint + PHPUnit + JS
     runs-on: ubuntu-24.04
     services:
       mariadb:
@@ -46,8 +46,16 @@ jobs:
       - name: Install dependencies
         run: composer install --no-interaction --no-progress
 
-      - name: Pint (code style)
-        run: vendor/bin/pint --test
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+          cache: npm
+
+      - name: Install lint tools
+        run: npm ci --no-audit --no-fund
+
+      - name: Lint (ESLint, Stylelint, Pint)
+        run: npm run lint
 
       - name: PHPUnit
         if: ${{ !cancelled() }}

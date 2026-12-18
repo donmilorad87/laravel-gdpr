@@ -1,0 +1,17 @@
+# Blazing Sun family standard: UTF-8, LF, final newline, trimmed whitespace.
+# laravel-gdpr (Laravel package): 4 spaces (Pint, `laravel` preset); JS and SCSS follow the PHP side. YAML/JSON/Markdown: 2 spaces.
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+indent_size = 4
+indent_style = space
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{yml,yaml,json,md}]
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false

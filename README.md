@@ -207,6 +207,7 @@ docker run -d --name gdpr-test-mariadb -p 127.0.0.1:33061:3306 -e MARIADB_ROOT_P
 composer test          # PHPUnit + Testbench (DB_* env vars override phpunit.xml.dist)
 composer test:js       # node --test: cookie format, granularity, cookie-deletion domains
 composer lint          # Pint
+npm ci && npm run lint # ESLint + Stylelint + Pint, as CI runs it
 ```
 
 ## Compliance checklist
