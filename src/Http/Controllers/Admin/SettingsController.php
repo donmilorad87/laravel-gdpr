@@ -9,6 +9,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 /** Banner, compliance, contacts and retention settings (spec §6). */
@@ -94,6 +95,9 @@ class SettingsController
         // Raw HTML snippets are only for the "scripts" gate; others keep what is stored.
         $mayScript = Gate::allows(config('gdpr.gates.scripts', 'admin'));
         $storedScripts = array_column($this->settings->banner()['services'], 'script', 'key');
+        if (! $mayScript) {
+            $this->keepScriptsBehindConsent($data['services'] ?? [], $storedScripts);
+        }
         $services = array_map(fn (array $service) => [
             'key' => $service['key'], 'name' => $service['name'], 'category' => $service['category'],
             'provider' => (string) ($service['provider'] ?? ''), 'purpose' => (string) ($service['purpose'] ?? ''),
@@ -106,6 +110,20 @@ class SettingsController
         ], $data['categories']);
 
         $this->settings->saveBanner(['text' => (string) ($data['text'] ?? ''), 'position' => $data['position'], 'categories' => $categories, 'services' => $services]);
+    }
+
+    /** Scripts of "necessary" services print without consent: only the scripts gate may move a scripted service there. */
+    private function keepScriptsBehindConsent(array $services, array $storedScripts): void
+    {
+        $storedCategories = array_column($this->settings->banner()['services'], 'category', 'key');
+        foreach ($services as $index => $service) {
+            if ($service['category'] === 'necessary' && ($storedScripts[$service['key']] ?? '') !== ''
+                && ($storedCategories[$service['key']] ?? null) !== 'necessary') {
+                throw ValidationException::withMessages([
+                    "services.$index.category" => __('Only an administrator who may edit scripts can make a service with a script necessary.'),
+                ]);
+            }
+        }
     }
 
     private function updateCompliance(Request $request): void

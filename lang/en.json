@@ -366,5 +366,7 @@
     "Your privacy request is complete": "Your privacy request is complete",
     "Your privacy request needs more time": "Your privacy request needs more time",
     "Your privacy request was declined": "Your privacy request was declined",
-    "Your request was sent. We answer within 30 days.": "Your request was sent. We answer within 30 days."
+    "Your request was sent. We answer within 30 days.": "Your request was sent. We answer within 30 days.",
+    ":count could not be reached; see the log.": ":count could not be reached; see the log.",
+    "Only an administrator who may edit scripts can make a service with a script necessary.": "Only an administrator who may edit scripts can make a service with a script necessary."
 }

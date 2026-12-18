@@ -366,5 +366,7 @@
     "Your privacy request is complete": "Tu solicitud de privacidad se ha completado",
     "Your privacy request needs more time": "Tu solicitud de privacidad necesita más tiempo",
     "Your privacy request was declined": "Tu solicitud de privacidad ha sido denegada",
-    "Your request was sent. We answer within 30 days.": "Tu solicitud se ha enviado. Respondemos en un plazo de 30 días."
+    "Your request was sent. We answer within 30 days.": "Tu solicitud se ha enviado. Respondemos en un plazo de 30 días.",
+    ":count could not be reached; see the log.": "No se pudo contactar a :count; consulte el registro.",
+    "Only an administrator who may edit scripts can make a service with a script necessary.": "Solo un administrador que puede editar scripts puede marcar como necesario un servicio con script."
 }

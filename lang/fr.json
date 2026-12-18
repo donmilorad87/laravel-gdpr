@@ -366,5 +366,7 @@
     "Your privacy request is complete": "Votre demande relative aux données est traitée",
     "Your privacy request needs more time": "Votre demande relative aux données nécessite plus de temps",
     "Your privacy request was declined": "Votre demande relative aux données a été refusée",
-    "Your request was sent. We answer within 30 days.": "Votre demande a été envoyée. Nous répondons sous 30 jours."
+    "Your request was sent. We answer within 30 days.": "Votre demande a été envoyée. Nous répondons sous 30 jours.",
+    ":count could not be reached; see the log.": ":count n’ont pas pu être joints ; voir le journal.",
+    "Only an administrator who may edit scripts can make a service with a script necessary.": "Seul un administrateur autorisé à modifier les scripts peut rendre nécessaire un service doté d’un script."
 }

@@ -170,6 +170,21 @@ class AdminAreaTest extends TestCase
         $this->assertSame('', app(Settings::class)->banner()['services'][0]['script'] ?? '');
     }
 
+    public function test_without_the_scripts_gate_a_scripted_service_cannot_move_to_necessary(): void
+    {
+        $categories = collect(app(Settings::class)->banner()['categories'])->values()->all();
+        app(Settings::class)->saveBanner(['services' => [['key' => 'ga', 'name' => 'GA', 'category' => 'statistics', 'script' => '<script>gtag()</script>']]]);
+        config(['gdpr.gates.scripts' => 'super-admin']);
+        Gate::define('super-admin', fn () => false);
+
+        // necessary scripts print without consent; only the scripts gate may put one there.
+        $this->actingAs($this->makeAdmin())->put(route('gdpr.admin.settings.update', 'banner'), [
+            'position' => 'bottom', 'categories' => $categories,
+            'services' => [['key' => 'ga', 'name' => 'GA', 'category' => 'necessary']],
+        ])->assertSessionHasErrors('services.0.category');
+        $this->assertSame('statistics', app(Settings::class)->banner()['services'][0]['category']);
+    }
+
     public function test_policies_publish_versions(): void
     {
         $admin = $this->makeAdmin();

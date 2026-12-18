@@ -366,5 +366,7 @@
     "Your privacy request is complete": "Vaš zahtev u vezi sa privatnošću je obrađen",
     "Your privacy request needs more time": "Za vaš zahtev u vezi sa privatnošću potrebno je više vremena",
     "Your privacy request was declined": "Vaš zahtev u vezi sa privatnošću je odbijen",
-    "Your request was sent. We answer within 30 days.": "Vaš zahtev je poslat. Odgovaramo u roku od 30 dana."
+    "Your request was sent. We answer within 30 days.": "Vaš zahtev je poslat. Odgovaramo u roku od 30 dana.",
+    ":count could not be reached; see the log.": "Nije uspelo slanje za :count; pogledajte log.",
+    "Only an administrator who may edit scripts can make a service with a script necessary.": "Samo administrator koji sme da menja skripte može uslugu sa skriptom da označi kao neophodnu."
 }
