@@ -7,10 +7,12 @@ use BlazingSun\Gdpr\Models\Breach;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 use Illuminate\View\View;
+use Throwable;
 
 /** Art. 33/34 breach log with the 72-hour countdown and the manual subject notification. */
 class BreachController
@@ -61,13 +63,25 @@ class BreachController
             'subject' => ['required', 'string', 'max:200'],
             'body' => ['required', 'string', 'max:20000'],
         ]);
-        $emails = $this->resolveRecipients($data['recipients']);
-        foreach ($emails as $email) {
-            Mail::to($email)->send(new GdprMail('breach-notification', $data['subject'], ['body' => $data['body'], 'reference' => $breach->uuid]));
+        $sent = 0;
+        $failed = 0;
+        foreach ($this->resolveRecipients($data['recipients']) as $email) {
+            try {
+                Mail::to($email)->send(new GdprMail('breach-notification', $data['subject'], ['body' => $data['body'], 'reference' => $breach->uuid]));
+                $sent++;
+            } catch (Throwable $e) {
+                // One bad address must not stop the others; the mailer's message would carry the address (§10).
+                Log::error('GDPR: a breach notification could not be sent.', ['breach' => $breach->uuid, 'error' => $e::class]);
+                $failed++;
+            }
         }
-        $breach->forceFill(['subjects_notified_at' => $breach->subjects_notified_at ?? now()])->save();
+        if ($sent > 0) {
+            $breach->forceFill(['subjects_notified_at' => $breach->subjects_notified_at ?? now()])->save();
+        }
+        $status = trans_choice(':count person notified.|:count people notified.', $sent)
+            .($failed > 0 ? ' '.__(':count could not be reached; see the log.', ['count' => $failed]) : '');
 
-        return redirect()->route('gdpr.admin.breaches.edit', $breach)->with('gdpr_status', trans_choice(':count person notified.|:count people notified.', count($emails)));
+        return redirect()->route('gdpr.admin.breaches.edit', $breach)->with('gdpr_status', $status);
     }
 
     /** One user id or e-mail per line; anything else is skipped. @return list<string> */

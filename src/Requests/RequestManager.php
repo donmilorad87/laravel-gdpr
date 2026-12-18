@@ -9,9 +9,11 @@ use BlazingSun\Gdpr\Settings;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use Throwable;
 
 /** Lifecycle and deadlines of data-subject requests (Art. 12(3): 30 days, extendable to 90 in total). */
 class RequestManager
@@ -156,7 +158,7 @@ class RequestManager
         $this->mailSubject($request, 'request-received', __('We received your privacy request'), $data);
         $admins = $this->settings->notificationEmails();
         if ($admins !== []) {
-            Mail::to($admins)->send(new GdprMail('request-new', __('New privacy request'), $data + [
+            $this->send($request, $admins, new GdprMail('request-new', __('New privacy request'), $data + [
                 'url' => route('gdpr.admin.requests.show', $request), 'email' => $request->email,
             ]));
         }
@@ -170,7 +172,18 @@ class RequestManager
 
     private function mailSubject(DataRequest $request, string $template, string $subject, array $data): void
     {
-        Mail::to($request->email)->send(new GdprMail($template, $subject, $data + ['reference' => $request->uuid, 'type' => $request->type]));
+        $this->send($request, $request->email, new GdprMail($template, $subject, $data + ['reference' => $request->uuid, 'type' => $request->type]));
+    }
+
+    /** A failed e-mail never undoes the step already saved: logged without the address (§10) and shown in the timeline. */
+    private function send(DataRequest $request, string|array $to, GdprMail $mail): void
+    {
+        try {
+            Mail::to($to)->send($mail);
+        } catch (Throwable $e) {
+            Log::error('GDPR: a request e-mail could not be sent.', ['request' => $request->uuid, 'template' => $mail->template, 'error' => $e::class]);
+            $this->log($request, 'system', 'mail_failed', $mail->template);
+        }
     }
 
     public function log(DataRequest $request, string $actor, string $event, ?string $note = null): void

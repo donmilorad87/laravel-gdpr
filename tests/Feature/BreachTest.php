@@ -5,6 +5,7 @@ namespace BlazingSun\Gdpr\Tests\Feature;
 use BlazingSun\Gdpr\Mail\GdprMail;
 use BlazingSun\Gdpr\Models\Breach;
 use BlazingSun\Gdpr\Tests\TestCase;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 
 class BreachTest extends TestCase
@@ -69,6 +70,24 @@ class BreachTest extends TestCase
         Mail::assertSent(GdprMail::class, 2);
         Mail::assertSent(GdprMail::class, fn (GdprMail $m) => $m->template === 'breach-notification' && $m->hasTo($user->email));
         $this->assertNotNull($breach->fresh()->subjects_notified_at);
+    }
+
+    public function test_one_failing_recipient_does_not_stop_the_others(): void
+    {
+        $admin = $this->makeAdmin();
+        $breach = Breach::create($this->payload(['risk' => 'high']));
+        $pending = \Mockery::mock();
+        $pending->shouldReceive('send')->once();
+        Mail::shouldReceive('to')->with('broken@example.test')->andThrow(new \RuntimeException('550 broken@example.test'));
+        Mail::shouldReceive('to')->with('fine@example.test')->andReturn($pending);
+        Log::spy();
+
+        $this->actingAs($admin)->post(route('gdpr.admin.breaches.notify', $breach), [
+            'recipients' => "broken@example.test\nfine@example.test", 'subject' => 'About your data', 'body' => 'We lost a laptop.',
+        ])->assertRedirect()->assertSessionHas('gdpr_status', fn ($status) => str_contains($status, '1 person notified') && str_contains($status, '1 could not be reached'));
+
+        $this->assertNotNull($breach->fresh()->subjects_notified_at);
+        Log::shouldHaveReceived('error')->withArgs(fn ($message, $context) => ! str_contains(json_encode($context), 'broken@example.test'));
     }
 
     public function test_pages_render(): void

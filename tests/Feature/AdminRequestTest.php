@@ -7,6 +7,7 @@ use BlazingSun\Gdpr\Models\DataRequest;
 use BlazingSun\Gdpr\Requests\RequestManager;
 use BlazingSun\Gdpr\Tests\Fixtures\User;
 use BlazingSun\Gdpr\Tests\TestCase;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 
 class AdminRequestTest extends TestCase
@@ -50,6 +51,21 @@ class AdminRequestTest extends TestCase
 
         $this->assertSame(['created', 'started', 'note', 'extended', 'completed'], $request->events()->orderBy('id')->pluck('event')->all());
         $this->actingAs($admin)->get(route('gdpr.admin.requests.show', $request))->assertOk()->assertSee('Checked logs');
+    }
+
+    public function test_a_failing_subject_mail_keeps_the_action_and_shows_in_the_timeline(): void
+    {
+        Mail::fake();
+        $admin = $this->makeAdmin();
+        $request = $this->received($this->makeUser(['email' => 'down@example.test']));
+        Mail::shouldReceive('to')->andThrow(new \RuntimeException('550 down@example.test'));
+        Log::spy();
+
+        $this->actingAs($admin)->post(route('gdpr.admin.requests.action', [$request, 'complete']), ['response' => 'Done'])->assertRedirect();
+
+        $this->assertSame('completed', $request->fresh()->status);
+        $this->assertSame(['created', 'completed', 'mail_failed'], $request->events()->orderBy('id')->pluck('event')->all());
+        Log::shouldHaveReceived('error')->withArgs(fn ($message, $context) => ! str_contains(json_encode($context), 'down@example.test'));
     }
 
     public function test_reject_requires_response(): void
