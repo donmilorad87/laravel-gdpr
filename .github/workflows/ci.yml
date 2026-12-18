@@ -1,0 +1,58 @@
+name: CI
+
+# Push to master, a pull request into master, a tag or a manual run → Pint, PHPUnit (MariaDB), JS tests.
+# Nothing is deployed: the apps install the package from this repository (VCS, ^1.0) by tag.
+# A release: bump nothing in composer.json (Composer reads the tag), `git tag vX.Y.Z && git push origin vX.Y.Z`,
+# then `composer update blazingsun/laravel-gdpr` in each app.
+on:
+  push:
+    branches: [master]
+    tags: ['v*']
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: 🧪 Pint + PHPUnit + JS
+    runs-on: ubuntu-24.04
+    services:
+      mariadb:
+        image: mariadb:11.8
+        env:
+          MARIADB_ROOT_PASSWORD: secret
+          MARIADB_DATABASE: gdpr_test
+        ports: ['33061:3306']
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: dom, zip, pdo_mysql, mbstring
+          coverage: none
+          tools: composer:v2
+
+      - name: Install dependencies
+        run: composer install --no-interaction --no-progress
+
+      - name: Pint (code style)
+        run: vendor/bin/pint --test
+
+      - name: PHPUnit
+        if: ${{ !cancelled() }}
+        run: vendor/bin/phpunit --colors=never
+
+      - name: JS tests
+        if: ${{ !cancelled() }}
+        run: node --test resources/js/tests/*.test.js
