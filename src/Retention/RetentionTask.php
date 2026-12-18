@@ -8,6 +8,7 @@ use BlazingSun\Gdpr\Models\Breach;
 use BlazingSun\Gdpr\Models\Consent;
 use BlazingSun\Gdpr\Models\DataRequest;
 use BlazingSun\Gdpr\Settings;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
@@ -17,7 +18,12 @@ use Throwable;
 class RetentionTask
 {
     /** Accounts handled per run, so one run stays short; the rest go the next day. */
-    private const ACCOUNT_BATCH = 500;
+    protected const ACCOUNT_BATCH = 500;
+
+    /** Rows per DELETE, and at most this many DELETEs per table and run: no long lock on tables the site writes to. */
+    private const DELETE_BATCH = 1000;
+
+    private const MAX_DELETE_BATCHES = 500;
 
     public function __construct(private readonly Settings $settings, private readonly GdprManager $gdpr) {}
 
@@ -25,11 +31,11 @@ class RetentionTask
     {
         $retention = $this->settings->retention();
         $summary = [
-            'consents_deleted' => Consent::where('created_at', '<', now()->subMonths($retention['consent_months']))->delete(),
-            'requests_deleted' => DataRequest::whereIn('status', ['completed', 'rejected'])
-                ->where('completed_at', '<', now()->subMonths($retention['closed_request_months']))->delete(),
-            'unverified_deleted' => DataRequest::where('status', 'unverified')
-                ->where('created_at', '<', now()->subDays((int) config('gdpr.deadlines.unverified_days', 7)))->delete(),
+            'consents_deleted' => $this->deleteInBatches(Consent::where('created_at', '<', now()->subMonths($retention['consent_months']))),
+            'requests_deleted' => $this->deleteInBatches(DataRequest::whereIn('status', ['completed', 'rejected'])
+                ->where('completed_at', '<', now()->subMonths($retention['closed_request_months']))),
+            'unverified_deleted' => $this->deleteInBatches(DataRequest::where('status', 'unverified')
+                ->where('created_at', '<', now()->subDays((int) config('gdpr.deadlines.unverified_days', 7)))),
             'inactive_warned' => 0,
             'inactive_erased' => 0,
         ];
@@ -50,11 +56,17 @@ class RetentionTask
         $cutoff = now()->subMonths($months);
 
         $warned = 0;
-        $toWarn = $model::whereNull('gdpr_inactive_warned_at')->whereRaw("$lastSeen < ?", [$cutoff->copy()->addDays($warningDays)])->limit(self::ACCOUNT_BATCH)->get();
+        $handled = 0;
+        // Administrators are skipped, not marked: walk past them so they never use up a run's batch.
+        $toWarn = $model::whereNull('gdpr_inactive_warned_at')->whereRaw("$lastSeen < ?", [$cutoff->copy()->addDays($warningDays)])->lazyById(100);
         foreach ($toWarn as $user) {
+            if ($handled >= static::ACCOUNT_BATCH) {
+                break;
+            }
             if ($this->gdpr->isAdmin($user)) {
                 continue;
             }
+            $handled++;
             try {
                 Mail::to($user->email)->send(new GdprMail('inactive-warning', __('Your account will be deleted'), [
                     'days' => $warningDays, 'url' => url('/'),
@@ -70,11 +82,16 @@ class RetentionTask
         }
 
         $erased = 0;
-        $toErase = $model::where('gdpr_inactive_warned_at', '<=', now()->subDays($warningDays))->whereRaw("$lastSeen < ?", [$cutoff])->limit(self::ACCOUNT_BATCH)->get();
+        $handled = 0;
+        $toErase = $model::where('gdpr_inactive_warned_at', '<=', now()->subDays($warningDays))->whereRaw("$lastSeen < ?", [$cutoff])->lazyById(100);
         foreach ($toErase as $user) {
+            if ($handled >= static::ACCOUNT_BATCH) {
+                break;
+            }
             if ($this->gdpr->isAdmin($user)) {
                 continue;
             }
+            $handled++;
             try {
                 $this->gdpr->erase($user);
                 $erased++;
@@ -85,6 +102,21 @@ class RetentionTask
         }
 
         return [$warned, $erased];
+    }
+
+    /** Deletes the rows matching $query in id batches; whatever is left goes on the next run. */
+    private function deleteInBatches(Builder $query): int
+    {
+        $deleted = 0;
+        for ($batch = 0; $batch < self::MAX_DELETE_BATCHES; $batch++) {
+            $ids = (clone $query)->limit(self::DELETE_BATCH)->pluck('id');
+            if ($ids->isEmpty()) {
+                break;
+            }
+            $deleted += $query->getModel()->newQuery()->whereKey($ids)->delete();
+        }
+
+        return $deleted;
     }
 
     /** @return array{0:int, 1:int} overdue requests, breaches whose 72-hour deadline is < 24 h away */

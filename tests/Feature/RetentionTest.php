@@ -3,6 +3,7 @@
 namespace BlazingSun\Gdpr\Tests\Feature;
 
 use BlazingSun\Gdpr\Facades\Gdpr;
+use BlazingSun\Gdpr\GdprManager;
 use BlazingSun\Gdpr\Mail\GdprMail;
 use BlazingSun\Gdpr\Models\Breach;
 use BlazingSun\Gdpr\Models\Consent;
@@ -85,6 +86,24 @@ class RetentionTest extends TestCase
         $this->assertNull(User::find($idle->id));
         $this->assertNotNull(User::find($active->id));
         $this->assertNotNull(User::find($admin->id), 'administrators are never erased automatically');
+    }
+
+    public function test_skipped_administrators_do_not_use_up_the_batch(): void
+    {
+        Mail::fake();
+        app(Settings::class)->save('retention', ['inactive_account_months' => 12, 'inactive_warning_days' => 30]);
+        $admin = $this->makeAdmin();
+        $idle = $this->makeUser();
+        foreach ([$admin, $idle] as $user) {
+            $user->forceFill(['gdpr_last_seen_at' => now()->subYears(2)])->save();
+        }
+        $task = new class(app(Settings::class), app(GdprManager::class)) extends RetentionTask
+        {
+            protected const ACCOUNT_BATCH = 1;
+        };
+
+        $this->assertSame(1, $task->run()['inactive_warned']);
+        $this->assertNotNull($idle->fresh()->gdpr_inactive_warned_at);
     }
 
     public function test_login_resets_the_inactivity_clock(): void
