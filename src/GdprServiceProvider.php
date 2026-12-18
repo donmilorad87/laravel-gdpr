@@ -14,6 +14,7 @@ use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\RateLimiter;
@@ -60,7 +61,9 @@ class GdprServiceProvider extends ServiceProvider
         if ($this->app->runningInConsole()) {
             $this->commands([RetentionCommand::class]);
         }
-        $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule->command('gdpr:retention')->daily());
+        // In-process (not ->command()): shared hosts such as Hostinger disable proc_open, so a child process never starts.
+        $this->callAfterResolving(Schedule::class, fn (Schedule $schedule) => $schedule
+            ->call(fn () => Artisan::call('gdpr:retention'))->name('gdpr:retention')->daily());
     }
 
     private function registerPublishing(): void

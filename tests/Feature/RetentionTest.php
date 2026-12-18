@@ -14,6 +14,7 @@ use BlazingSun\Gdpr\Settings;
 use BlazingSun\Gdpr\Tests\Fixtures\User;
 use BlazingSun\Gdpr\Tests\TestCase;
 use Illuminate\Auth\Events\Login;
+use Illuminate\Console\Scheduling\CallbackEvent;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Log;
@@ -135,9 +136,11 @@ class RetentionTest extends TestCase
     public function test_command_runs_and_is_scheduled_daily(): void
     {
         $this->artisan('gdpr:retention')->assertSuccessful();
-        $events = collect(app(Schedule::class)->events())->filter(fn ($e) => str_contains($e->command ?? '', 'gdpr:retention'));
+        $events = collect(app(Schedule::class)->events())->filter(fn ($e) => $e->description === 'gdpr:retention');
         $this->assertCount(1, $events);
         $this->assertSame('0 0 * * *', $events->first()->expression);
+        // In-process: shared hosts (Hostinger) disable proc_open, so a command event never runs there.
+        $this->assertInstanceOf(CallbackEvent::class, $events->first());
     }
 
     public function test_admin_can_run_now(): void
